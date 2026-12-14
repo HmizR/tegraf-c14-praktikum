@@ -1,6 +1,10 @@
 
+import queue
+import threading
 import tkinter as tk
 from tkinter import ttk
+
+from core.board import is_valid_tour
 
 
 class KnightTourApp:
@@ -12,28 +16,7 @@ class KnightTourApp:
     SELECTED_COLOR = "#90CAF9"
     CURRENT_COLOR = "#81C784"
 
-    # Temporary route for GUI development.
-    # This is not the actual solver implementation.
-    MOCK_ROUTE = [
-        (0, 0), (1, 2), (0, 4), (1, 6),
-        (3, 7), (5, 6), (7, 7), (6, 5),
-        (5, 7), (7, 6), (6, 4), (7, 2),
-        (6, 0), (4, 1), (2, 0), (0, 1),
-        (1, 3), (0, 5), (1, 7), (2, 5),
-        (0, 6), (2, 7), (4, 6), (6, 7),
-        (7, 5), (6, 3), (7, 1), (5, 0),
-        (3, 1), (1, 0), (0, 2), (2, 1),
-        (4, 0), (5, 2), (7, 3), (6, 1),
-        (4, 2), (3, 0), (1, 1), (0, 3),
-        (2, 2), (1, 4), (3, 3), (5, 4),
-        (3, 5), (2, 3), (4, 4), (3, 2),
-        (5, 1), (7, 0), (6, 2), (4, 3),
-        (2, 4), (3, 6), (1, 5), (0, 7),
-        (2, 6), (3, 4), (5, 3), (4, 5),
-        (6, 6), (4, 7), (5, 5), (7, 4)
-    ]
-
-    def __init__(self, root, solver=None):
+    def __init__(self, root, solver):
         self.root = root
         self.solver = solver
 
@@ -50,6 +33,8 @@ class KnightTourApp:
 
         self.is_playing = False
         self.after_id = None
+        self.search_running = False
+        self.result_queue = queue.Queue()
 
         self.build_layout()
         self.draw_board()
@@ -276,7 +261,7 @@ class KnightTourApp:
     # ---------------------------------------
 
     def select_square(self, event):
-        if self.is_playing:
+        if self.is_playing or self.search_running:
             return
 
         col = event.x // self.CELL_SIZE
@@ -307,34 +292,72 @@ class KnightTourApp:
     # ---------------------------------------
 
     def generate_tour(self):
+        if self.search_running:
+            return
+
         self.pause()
-
-        # Temporary route for GUI testing.
-        # The real solver will replace this in Phase 3.
-        route = self.MOCK_ROUTE.copy()
-
-        # Rotate route so that the selected square is first.
-        start_index = route.index(self.start_position)
-        route = route[start_index:] + route[:start_index]
-
-        self.route = route
+        self.route = []
         self.current_move = 0
-
         self.draw_board()
+        self.status_label.config(text="Searching for a tour...")
+        self.progress_label.config(text="Move: 0 / 64")
+        self.note_label.config(text="The search is running in the background.")
+        self.generate_button.config(state=tk.DISABLED)
+        self.search_running = True
 
-        self.status_label.config(
-            text=(
-                f"Mock {self.selected_tour.get()} generated. "
-                "Not connected to the solver yet."
+        start = self.start_position
+        closed = self.selected_tour.get() == "Closed Tour"
+
+        def run_solver():
+            try:
+                result = self.solver(start, closed=closed)
+                self.result_queue.put((result, None, start, closed))
+            except Exception as error:
+                self.result_queue.put((None, error, start, closed))
+
+        threading.Thread(target=run_solver, daemon=True).start()
+        self.after_id = self.root.after(100, self._poll_solver_result)
+
+    def _poll_solver_result(self):
+        try:
+            result, error, start, closed = self.result_queue.get_nowait()
+        except queue.Empty:
+            self.after_id = self.root.after(100, self._poll_solver_result)
+            return
+
+        self.after_id = None
+        self.search_running = False
+        self.generate_button.config(state=tk.NORMAL)
+
+        if error is not None:
+            self.status_label.config(text=f"Search failed: {error}")
+            self.note_label.config(text="Correct the problem and try again.")
+            return
+
+        if not result.found:
+            self.status_label.config(text=result.message)
+            self.note_label.config(
+                text=(f"Search time: {result.execution_time_ms:.2f} ms; "
+                      f"nodes: {result.nodes_visited}; backtracks: {result.backtracks}.")
             )
-        )
+            return
 
-        self.progress_label.config(
-            text="Move: 0 / 64"
-        )
+        if not result.route or not is_valid_tour(result.route, closed=closed) or result.route[0] != start:
+            self.route = []
+            self.current_move = 0
+            self.draw_board()
+            self.status_label.config(text="Solver returned an invalid route; it was rejected.")
+            self.note_label.config(text="No route was displayed as a successful tour.")
+            return
 
+        self.route = result.route.copy()
+        self.current_move = 0
+        self.draw_board()
+        self.status_label.config(text=result.message)
         self.note_label.config(
-            text="Temporary route for GUI prototype only."
+            text=(f"Start: {chr(65 + start[1])}{8 - start[0]} | "
+                  f"Search: {result.execution_time_ms:.2f} ms | "
+                  f"Nodes: {result.nodes_visited} | Backtracks: {result.backtracks}")
         )
 
     # ---------------------------------------
