@@ -394,9 +394,7 @@ class KnightTourApp:
         # Display valid route
         self.route = result.route.copy()
         self.current_move = 0
-
         self.draw_board()
-
         self.status_label.config(text=result.message)
         self.note_label.config(
             text=(
