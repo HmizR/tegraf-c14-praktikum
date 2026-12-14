@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIS Tree - Praktikum 1 Teori Graf - Kelompok C14</title>
+<style>
+:root{
+  --bg:#f3f6f8; --panel:#ffffff; --ink:#14213d; --muted:#5b6b7c; --line:#d5dde5;
+  --node:#e6ecf2; --node-stroke:#8fa1b3; --lis:#0b8f7e; --lis-soft:#d4f1ec; --now:#e8a317;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1722; --panel:#172230; --ink:#e8eef5; --muted:#9db0c3; --line:#2a3a4d;
+        --node:#223244; --node-stroke:#5d7790; --lis:#2fd0b8; --lis-soft:#12433e; --now:#f2b632}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:22px 28px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.meta{text-align:right;border-right:4px solid var(--lis);padding-right:12px;line-height:1.35}
+.meta b{display:block;font-size:1.05rem}
+.meta span{color:var(--muted);font-size:.95rem}
+h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--muted);max-width:70ch}
+main{display:grid;grid-template-columns:320px 1fr;gap:18px;padding:14px 28px 28px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel h2{margin:0 0 10px;font-size:1rem}
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+input[type=text]:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--lis);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--lis)}
+button.primary{background:var(--lis);border-color:var(--lis);color:#fff;font-weight:600}
+.check{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:.9rem;color:var(--muted)}
+.error{margin-top:10px;color:#c0392b;font-size:.9rem}
+.status{margin-top:10px;color:var(--lis);font-size:.9rem;font-weight:600}
+button:disabled{opacity:.55;cursor:not-allowed}
+.status.stale{color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.stat{background:var(--bg);border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-size:1.4rem;line-height:1.2}
+.stat span{color:var(--muted);font-size:.82rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 10px;border-radius:999px;font-size:.88rem}
+.chip.on{background:var(--lis);border-color:var(--lis);color:#fff}
+.seq{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 0}
+.cell{min-width:34px;text-align:center;border:1px solid var(--line);border-radius:5px;padding:2px 6px;background:var(--bg)}
+.cell small{display:block;color:var(--muted);font-size:.7rem}
+.cell.in{background:var(--lis-soft);border-color:var(--lis)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.toolbar input[type=range]{flex:1;min-width:140px;accent-color:var(--lis)}
+#stage{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:360px;max-height:70vh}
+svg text{font-family:inherit}
+.edge{stroke:var(--node-stroke);stroke-width:1.2;fill:none}
+.edge.lis{stroke:var(--lis);stroke-width:3}
+.nd circle{fill:var(--node);stroke:var(--node-stroke);stroke-width:1.5}
+.nd.lis circle{fill:var(--lis);stroke:var(--lis)}
+.nd.lis text{fill:#fff}
+.nd.now circle{stroke:var(--now);stroke-width:3.5}
+.nd text{fill:var(--ink);font-size:12px;font-weight:600;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.nd.root circle{fill:var(--ink);stroke:var(--ink)}
+.nd.root text{fill:var(--bg)}
+.hidden{display:none}
+.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+#path-info{margin-top:10px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Largest Monotonically Increasing Subsequence</h1>
+    <p>Setiap jalur dari root ke sebuah node adalah satu subsequence yang naik. Jalur terpanjang adalah hasilnya.</p>
+  </div>
+  <div class="meta">
+    <b>Praktikum 1 Teori Graf</b>
+    <span>Kelompok C14</span>
+  </div>
+</header>
+<main>
+  <section class="panel" aria-label="Input">
+    <form id="f">
+      <label for="nums">Deret bilangan (pisahkan dengan koma)</label>
+      <input type="text" id="nums" value="4, 1, 13, 7, 0, 2, 8, 11, 3" autocomplete="off">
+      <div class="row">
+        <button class="primary" type="submit" id="go">Bangun tree</button>
+        <button type="button" id="rnd">Acak</button>
+        <button type="button" id="soal">Soal praktikum</button>
+      </div>
+      <label class="check"><input type="checkbox" id="strict" checked>
+        <span>Naik tegas (nilai harus lebih besar). Hilangkan centang untuk membolehkan nilai sama.</span></label>
+      <div class="status" id="status" role="status"></div>
+      <div class="error" id="err" role="alert"></div>
+    </form>
+
+    <div id="res" class="hidden">
+      <div class="stats">
+        <div class="stat"><b id="s-len">-</b><span>Panjang LIS</span></div>
+        <div class="stat"><b id="s-cnt">-</b><span>Jumlah LIS</span></div>
+        <div class="stat"><b id="s-nodes">-</b><span>Node di tree</span></div>
+        <div class="stat"><b id="s-dp">-</b><span>Cek dengan DP</span></div>
+      </div>
+      <h2 style="margin-top:16px">Highlight LIS</h2>
+      <p class="hint" style="margin:0 0 8px">Highlight mati secara default. Pilih salah satu LIS untuk menyalakannya.</p>
+      <div class="chips" id="chips"></div>
+      <div class="row"><button type="button" id="hl-off">Matikan highlight</button></div>
+      <h2 style="margin-top:16px">Deret input</h2>
+      <div class="seq" id="seq"></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Visualisasi tree">
+    <div class="toolbar">
+      <button id="play" type="button">Putar animasi</button>
+      <input type="range" id="step" min="0" max="0" value="0" aria-label="Langkah pembentukan tree">
+      <span id="step-lbl" style="color:var(--muted);min-width:90px;text-align:right"></span>
+    </div>
+    <div id="stage"><div style="padding:30px;color:var(--muted)">Masukkan deret bilangan lalu klik "Bangun tree".</div></div>
+    <p class="hint">Node dibentuk dengan urutan DFS. Arahkan kursor ke sebuah node untuk melihat jalurnya dari root.</p>
+    <div id="path-info"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let data = null, pos = {}, parentOf = {}, nodes = [], activeLis = -1, timer = null;
+const GX = 46, GY = 62, R = 17, PAD = 30;
+
+$('f').addEventListener('submit', e => { e.preventDefault(); solve(true); });
+$('soal').onclick = () => { $('nums').value = '4, 1, 13, 7, 0, 2, 8, 11, 3'; markStale(); };
+$('rnd').onclick = () => {
+  const n = 8 + Math.floor(Math.random()*3);
+  $('nums').value = Array.from({length:n}, () => Math.floor(Math.random()*20)).join(', ');
+  markStale();
+};
+$('nums').oninput = markStale;
+$('strict').onchange = markStale;
+$('hl-off').onclick = () => { activeLis = -1; renderSide(); draw(+$('step').value); };
+function markStale(){
+  $('err').textContent = '';
+  const st = $('status');
+  st.className = 'status stale';
+  st.textContent = data ? 'Input berubah. Klik "Bangun tree" untuk memperbarui tree.' : 'Klik "Bangun tree" untuk membuat tree.';
+}
+$('step').oninput = () => { stop(); draw(+$('step').value); };
+$('play').onclick = () => {
+  if (timer) return stop();
+  if (!data) { $('err').textContent = 'Belum ada tree. Klik "Bangun tree" dulu.'; return; }
+  startPlay();
+};
+function startPlay(){
+  const s = $('step');
+  if (+s.value >= +s.max) { s.value = 0; draw(0); }
+  $('play').textContent = 'Jeda';
+  timer = setInterval(() => {
+    s.value = +s.value + 1; draw(+s.value);
+    if (+s.value >= +s.max) stop();
+  }, 380);
+}
+function stop(){ clearInterval(timer); timer = null; $('play').textContent = 'Putar animasi'; }
+
+async function solve(autoplay = true){
+  stop(); $('err').textContent = ''; $('status').className = 'status'; $('status').textContent = '';
+  const btn = $('go'); btn.disabled = true; btn.textContent = 'Membangun...';
+  try {
+    const r = await fetch('/api/solve', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({numbers: $('nums').value, strict: $('strict').checked})});
+    const j = await r.json();
+    if (!r.ok) { $('err').textContent = j.error; return; }
+    data = j; activeLis = -1;
+    layout(); renderSide();
+    const s = $('step'); s.max = nodes.length - 1;
+    $('status').textContent = `Tree selesai dibangun: ${data.node_count} node, panjang LIS = ${data.length}.`;
+    if (autoplay) { s.value = 0; draw(0); startPlay(); }
+    else { s.value = nodes.length - 1; draw(nodes.length - 1); }
+  } catch (e) {
+    $('err').textContent = 'Tidak bisa terhubung ke server Python. Jalankan "python app.py", lalu buka http://127.0.0.1:5000 di browser (jangan membuka file index.html langsung).';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Bangun tree';
+  }
+}
+
+function layout(){
+  nodes = []; pos = {}; parentOf = {};
+  let leaf = 0;
+  (function walk(n){
+    nodes.push(n);
+    n.children.forEach(c => { parentOf[c.id] = n.id; walk(c); });
+    pos[n.id] = n.children.length
+      ? { x: (pos[n.children[0].id].x + pos[n.children[n.children.length-1].id].x)/2, y: n.depth*GY }
+      : { x: leaf++ * GX, y: n.depth*GY };
+  })(data.tree);
+  nodes.sort((a,b) => a.id - b.id);
+}
+
+function renderSide(){
+  $('res').classList.remove('hidden');
+  $('s-len').textContent = data.length;
+  $('s-cnt').textContent = data.lis.length;
+  $('s-nodes').textContent = data.node_count;
+  $('s-dp').textContent = data.dp_check ? 'Cocok' : 'Beda';
+  const chips = $('chips'); chips.innerHTML = '';
+  data.lis.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip' + (i === activeLis ? ' on' : ''); b.setAttribute('aria-pressed', i === activeLis);
+    b.textContent = p.values.join(' → ');
+    b.onclick = () => { activeLis = (activeLis === i) ? -1 : i; renderSide(); draw(+$('step').value); };
+    chips.appendChild(b);
+  });
+  $('hl-off').disabled = activeLis < 0;
+  const used = activeLis < 0 ? new Set() : new Set(data.lis[activeLis].ids.map(id => nodes.find(n => n.id === id).index));
+  $('seq').innerHTML = data.sequence.map((v,i) =>
+    `<div class="cell ${used.has(i)?'in':''}"><small>${i}</small>${v}</div>`).join('');
+}
+
+function draw(step){
+  const lis = new Set(activeLis < 0 ? [] : data.lis[activeLis].ids);
+  const vis = nodes.filter(n => n.id <= step);
+  const W = Math.max(...Object.values(pos).map(p => p.x)) + PAD*2;
+  const H = (Math.max(...nodes.map(n => n.depth)) + 1) * GY + PAD*2;
+  let edges = '', circles = '';
+  vis.forEach(n => {
+    if (n.id !== 0) {
+      const a = pos[parentOf[n.id]], b = pos[n.id];
+      const cls = lis.has(n.id) ? 'edge lis' : 'edge';
+      edges += `<path class="${cls}" d="M${a.x+PAD},${a.y+PAD} C${a.x+PAD},${(a.y+b.y)/2+PAD} ${b.x+PAD},${(a.y+b.y)/2+PAD} ${b.x+PAD},${b.y+PAD}"/>`;
+    }
+  });
+  vis.forEach(n => {
+    const p = pos[n.id];
+    const cls = 'nd' + (n.id===0?' root':'') + (lis.has(n.id)?' lis':'') + (n.id===step&&step>0?' now':'');
+    circles += `<g class="${cls}" data-id="${n.id}" transform="translate(${p.x+PAD},${p.y+PAD})">
+      <circle r="${R}"/><text>${n.id===0?'root':n.value}</text></g>`;
+  });
+  $('stage').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${edges}${circles}</svg>`;
+  $('step-lbl').textContent = `Node ${Math.min(step, nodes.length-1)} / ${nodes.length-1}`;
+  $('stage').querySelectorAll('.nd').forEach(g => {
+    g.onmouseenter = () => showPath(+g.dataset.id);
+    g.onmouseleave = () => $('path-info').textContent = '';
+  });
+}
+
+function showPath(id){
+  const vals = []; const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  for (let c = id; c > 0; c = parentOf[c]) vals.unshift(byId[c].value);
+  $('path-info').textContent = vals.length ? `Subsequence: ${vals.join(' → ')} (panjang ${vals.length})` : '';
+}
+</script>
+</body>
+</html>
