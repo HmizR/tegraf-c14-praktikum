@@ -32,7 +32,8 @@ class KnightTourApp:
         self.current_move = 0
 
         self.is_playing = False
-        self.after_id = None
+        self.after_id = None       # Playback timer
+        self.poll_id = None        # Solver-result polling timer
         self.search_running = False
         self.result_queue = queue.Queue()
 
@@ -301,7 +302,9 @@ class KnightTourApp:
         self.draw_board()
         self.status_label.config(text="Searching for a tour...")
         self.progress_label.config(text="Move: 0 / 64")
-        self.note_label.config(text="The search is running in the background.")
+        self.note_label.config(
+            text="The search is running in the background."
+        )
         self.generate_button.config(state=tk.DISABLED)
         self.search_running = True
 
@@ -311,53 +314,97 @@ class KnightTourApp:
         def run_solver():
             try:
                 result = self.solver(start, closed=closed)
-                self.result_queue.put((result, None, start, closed))
+                self.result_queue.put(
+                    (result, None, start, closed)
+                )
             except Exception as error:
-                self.result_queue.put((None, error, start, closed))
+                self.result_queue.put(
+                    (None, error, start, closed)
+                )
 
-        threading.Thread(target=run_solver, daemon=True).start()
-        self.after_id = self.root.after(100, self._poll_solver_result)
+        threading.Thread(
+            target=run_solver,
+            daemon=True
+        ).start()
+
+        self.poll_id = self.root.after(
+            100,
+            self._poll_solver_result
+        )
 
     def _poll_solver_result(self):
         try:
-            result, error, start, closed = self.result_queue.get_nowait()
+            result, error, start, closed = (
+                self.result_queue.get_nowait()
+            )
         except queue.Empty:
-            self.after_id = self.root.after(100, self._poll_solver_result)
-            return
-
-        self.after_id = None
-        self.search_running = False
-        self.generate_button.config(state=tk.NORMAL)
-
-        if error is not None:
-            self.status_label.config(text=f"Search failed: {error}")
-            self.note_label.config(text="Correct the problem and try again.")
-            return
-
-        if not result.found:
-            self.status_label.config(text=result.message)
-            self.note_label.config(
-                text=(f"Search time: {result.execution_time_ms:.2f} ms; "
-                      f"nodes: {result.nodes_visited}; backtracks: {result.backtracks}.")
+            self.poll_id = self.root.after(
+                100,
+                self._poll_solver_result
             )
             return
 
-        if not result.route or not is_valid_tour(result.route, closed=closed) or result.route[0] != start:
+        self.poll_id = None
+        self.search_running = False
+        self.generate_button.config(state=tk.NORMAL)
+
+        # Handle solver exceptions
+        if error is not None:
+            self.status_label.config(
+                text=f"Search failed: {error}"
+            )
+            self.note_label.config(
+                text="Correct the problem and try again."
+            )
+            return
+
+        # Handle unsuccessful search
+        if not result.found:
+            self.status_label.config(text=result.message)
+            self.note_label.config(
+                text=(
+                    f"Search time: {result.execution_time_ms:.2f} ms; "
+                    f"nodes: {result.nodes_visited}; "
+                    f"backtracks: {result.backtracks}."
+                )
+            )
+            return
+
+        # Validate the route before displaying it
+        if (
+            not result.route
+            or not is_valid_tour(result.route, closed=closed)
+            or result.route[0] != start
+        ):
             self.route = []
             self.current_move = 0
             self.draw_board()
-            self.status_label.config(text="Solver returned an invalid route; it was rejected.")
-            self.note_label.config(text="No route was displayed as a successful tour.")
+
+            self.status_label.config(
+                text=(
+                    "Solver returned an invalid route; "
+                    "it was rejected."
+                )
+            )
+            self.note_label.config(
+                text="No route was displayed as a successful tour."
+            )
             return
 
+        # Display valid route
         self.route = result.route.copy()
         self.current_move = 0
+
         self.draw_board()
+
         self.status_label.config(text=result.message)
         self.note_label.config(
-            text=(f"Start: {chr(65 + start[1])}{8 - start[0]} | "
-                  f"Search: {result.execution_time_ms:.2f} ms | "
-                  f"Nodes: {result.nodes_visited} | Backtracks: {result.backtracks}")
+            text=(
+                f"Start: {chr(65 + start[1])}{8 - start[0]} | "
+                f"Search: {result.execution_time_ms:.2f} ms | "
+                f"Nodes: {result.nodes_visited} | "
+                f"Backtracks: {result.backtracks}"
+            )
         )
 
     # ---------------------------------------
@@ -365,7 +412,7 @@ class KnightTourApp:
     # ---------------------------------------
 
     def play(self):
-        if not self.route or self.is_playing:
+        if self.search_running or not self.route or self.is_playing:
             return
 
         if self.current_move >= len(self.route):
@@ -393,11 +440,16 @@ class KnightTourApp:
     def pause(self):
         self.is_playing = False
 
+        # Cancel only the playback timer.
+        # Do not cancel the solver-result polling timer.
         if self.after_id is not None:
             self.root.after_cancel(self.after_id)
             self.after_id = None
 
     def next_move(self):
+        if self.search_running:
+            return
+
         self.pause()
 
         if self.route and self.current_move < len(self.route):
@@ -405,6 +457,9 @@ class KnightTourApp:
             self.update_playback()
 
     def previous_move(self):
+        if self.search_running:
+            return
+
         self.pause()
 
         if self.current_move > 0:
@@ -412,6 +467,9 @@ class KnightTourApp:
             self.update_playback()
 
     def reset_playback(self):
+        if self.search_running:
+            return
+
         self.pause()
 
         self.current_move = 0
