@@ -1,21 +1,9 @@
-"""
-Praktikum 1 - Largest Monotonically Increasing Subsequence (LIS) dengan Tree.
-
-Ide tree:
-  - Root (virtual) punya anak berupa setiap elemen deret sebagai titik awal.
-  - Anak dari sebuah node (elemen ke-i) adalah semua elemen ke-j (j > i)
-    yang nilainya lebih besar dari elemen ke-i.
-  - Setiap jalur root -> node adalah satu subsequence yang increasing.
-  - Jalur terpanjang = LIS.
-
-Jalankan:  python app.py   lalu buka http://127.0.0.1:5000
-"""
 from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 
-MAX_N = 15          # batas panjang deret agar tree tidak meledak
-MAX_NODES = 6000    # batas jumlah node
+MAX_N = 15          
+MAX_NODES = 6000   
 
 
 class TooLarge(Exception):
