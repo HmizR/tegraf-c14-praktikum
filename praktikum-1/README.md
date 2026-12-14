@@ -51,6 +51,12 @@ Soal praktikum: deret `4, 1, 13, 7, 0, 2, 8, 11, 3`
 
 ---
 
+## Dokumentasi aplikasi
+
+![image alt](https://github.com/HmizR/tegraf-c14-praktikum/blob/77be5cdaaee7114b03895eb19a161fcf6422ccaf/praktikum-1/images/Cuplikan%20layar%202026-12-14%20205456.png)
+
+---
+
 ## Hasil untuk soal praktikum
 
 | Keterangan | Nilai |
